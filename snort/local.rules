@@ -1,0 +1,44 @@
+# ============================================================================
+# local.rules — Custom Snort 3 rules for the CYB334 lab IDS
+#
+# Each rule detects one technique produced by ../traffic_gen/attacks.py.
+# SIDs 1000001-1000005 are in the local range (>= 1,000,000) so they never
+# collide with community rules.
+#
+# These are tuned for the lab's low volumes. The "before/after" discussion in
+# the report should cover how these thresholds were chosen and which legitimate
+# traffic (if any) they falsely alert on.
+#
+# Load this file from snort.lua:   ips = { include = 'local.rules' }
+# ============================================================================
+
+# --- 1. SYN flood -----------------------------------------------------------
+# Many SYNs from one source to one dest port in a short window.
+alert tcp any any -> $HOME_NET any ( msg:"LAB SYN flood detected";
+    flags:S; flow:to_server;
+    detection_filter:track by_src, count 100, seconds 5;
+    sid:1000001; rev:1; )
+
+# --- 2. UDP flood -----------------------------------------------------------
+alert udp any any -> $HOME_NET any ( msg:"LAB UDP flood detected";
+    detection_filter:track by_src, count 100, seconds 5;
+    sid:1000002; rev:1; )
+
+# --- 3. ICMP flood ----------------------------------------------------------
+alert icmp any any -> $HOME_NET any ( msg:"LAB ICMP flood detected";
+    itype:8;
+    detection_filter:track by_src, count 100, seconds 5;
+    sid:1000003; rev:1; )
+
+# --- 4. Port scan (SYN scan) ------------------------------------------------
+# One source hitting many distinct dest ports quickly.
+alert tcp any any -> $HOME_NET any ( msg:"LAB TCP SYN port scan detected";
+    flags:S;
+    detection_filter:track by_src, count 40, seconds 5;
+    sid:1000004; rev:1; )
+
+# --- 5. ARP spoof -----------------------------------------------------------
+# Note: ARP is handled by Snort's arp_spoof inspector, not an IPS rule.
+# Configure it in snort.lua (see that file). This stub documents the SID we
+# reference in the dashboard mapping.
+#   sid:1000005  "LAB ARP spoof detected"  (emitted by arp_spoof inspector)

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+dashboard/alerts.db
+snort/logs/
+*.pcap
+.venv/
