@@ -88,3 +88,20 @@ See `requirements.txt`. The dashboard itself is standard-library only; Scapy is
 the one real dependency for the traffic generators.
 
 > **Running in the VM?** Setup gotchas (read-only share, log perms, absolute paths): see [docs/RUNNING_IN_VM.md](docs/RUNNING_IN_VM.md)
+
+## One-command launch (inside the VM)
+
+After copying the repo to a writable dir in the VM (`cp -r /mnt/project ~/cyb334`),
+bring the whole pipeline up with a single command:
+
+```bash
+cd ~/cyb334/project
+./scripts/lab_up.sh            # opens Mininet + Snort + Dashboard tabs, opens the browser
+./scripts/lab_up.sh --attack   # same, and auto-fires the attack scenario ~15s in
+```
+
+It opens three terminal tabs (Mininet, Snort, Dashboard), starts every process in
+order, resets the scoreboard, and opens `http://127.0.0.1:8080`. You'll enter your
+sudo password in the Mininet and Snort tabs. Without `--attack`, fire the run
+yourself from the Mininet tab when you're ready to demo. Tear down with `exit` in
+the Mininet tab.
