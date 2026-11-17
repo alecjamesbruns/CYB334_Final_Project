@@ -86,3 +86,5 @@ before/after the rubric asks for.
 
 See `requirements.txt`. The dashboard itself is standard-library only; Scapy is
 the one real dependency for the traffic generators.
+
+> **Running in the VM?** Setup gotchas (read-only share, log perms, absolute paths): see [docs/RUNNING_IN_VM.md](docs/RUNNING_IN_VM.md)
