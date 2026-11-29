@@ -15,7 +15,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJ="$(cd "$SCRIPT_DIR/.." && pwd)"
-IFACE="s1-eth3"
+IFACE="s1-mon"   # mirror (SPAN) port of the LAN switch; created by topology/small_net.py
 URL="http://127.0.0.1:8080"
 
 [ -f "$PROJ/topology/small_net.py" ] || { echo "ERROR: can't find the project (topology/small_net.py missing)."; exit 1; }
@@ -35,7 +35,7 @@ mkdir -p "$PROJ/snort/logs"
 rm -f "$PROJ/dashboard/alerts.db"   # fresh scoreboard each run
 
 T1="cd \"$PROJ\"; sudo python3 scripts/_lab_net.py $ATTACK; exec bash"
-T2="sleep 6; cd \"$PROJ/snort\"; sudo bash -c 'mkdir -p logs; rm -f logs/alert_json.txt; ( sleep 4; chmod -R a+rX logs ) & exec snort -c snort.lua -i $IFACE -A alert_json -l ./logs'; exec bash"
+T2="sleep 6; sudo -v; echo 'Waiting for $IFACE (enter your sudo password in the Mininet window too)...'; until ip link show $IFACE >/dev/null 2>&1; do sleep 1; done; cd \"$PROJ/snort\"; sudo bash -c 'mkdir -p logs; rm -f logs/alert_json.txt; ( sleep 4; chmod -R a+rX logs ) & exec snort -c snort.lua -i $IFACE -A alert_json -l ./logs'; exec bash"
 T3="sleep 12; cd \"$PROJ\"; python3 dashboard/parse_alerts.py --alerts snort/logs/alert_json.txt --follow & sleep 1; python3 dashboard/dashboard.py; exec bash"
 
 # Separate windows — reliable across gnome-terminal versions (multi --tab in one
