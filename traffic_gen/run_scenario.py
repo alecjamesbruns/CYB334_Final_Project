@@ -9,7 +9,8 @@ Timeline (default):
     25s  UDP flood
     35s  ICMP flood
     45s  ARP spoof
-    60s  stop
+    55s  worm (self-propagating infection marker)
+    70s  stop
 
 This is what we run live during the midpoint check-in: one command produces a
 mix of normal + attack traffic, Snort logs alerts, and the dashboard shows which
@@ -34,6 +35,16 @@ def run_attack(technique, **kw):
     for k, v in kw.items():
         cmd += [f"--{k}", str(v)]
     print(f"\n=== {technique} === ({time.strftime('%H:%M:%S')})")
+    subprocess.run(cmd)
+
+
+def run_worm(**kw):
+    """worm.py is its own script (not a subcommand of attacks.py), so it gets
+    its own small runner."""
+    cmd = [sys.executable, str(HERE / "worm.py")]
+    for k, v in kw.items():
+        cmd += [f"--{k}", str(v)]
+    print(f"\n=== worm === ({time.strftime('%H:%M:%S')})")
     subprocess.run(cmd)
 
 
@@ -63,6 +74,8 @@ def main():
     run_attack("icmp_flood", target=args.target, count=300)
     time.sleep(10)
     run_attack("arp_spoof", target=args.victim, gateway=args.gateway, count=20)
+    time.sleep(10)
+    run_worm(seed=args.target)
 
     if legit:
         legit.wait()

@@ -42,3 +42,14 @@ alert tcp any any -> 10.0.0.0/24 any ( msg:"LAB TCP SYN port scan detected";
 # Configure it in snort.lua (see that file). This stub documents the SID we
 # reference in the dashboard mapping.
 #   sid:1000005  "LAB ARP spoof detected"  (emitted by arp_spoof inspector)
+
+# --- 6. Worm / self-propagating infection marker ----------------------------
+# A worm shows up as ONE source replaying the SAME payload to MANY lab hosts in
+# a short window. We key on the infection marker that worm.py writes to each
+# host (content match) plus a by-source volume threshold. The content match is
+# what separates this from the plain port scan (sid 1000004), which carries no
+# payload. Marker = "LABWORM::INFECT" (see ../traffic_gen/worm.py).
+alert tcp 10.0.0.0/24 any -> 10.0.0.0/24 any ( msg:"LAB worm propagation marker (one source, many hosts)";
+    content:"LABWORM::INFECT";
+    detection_filter:track by_src, count 10, seconds 10;
+    sid:1000006; rev:1; )

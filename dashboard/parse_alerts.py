@@ -27,6 +27,7 @@ SID_LABELS = {
     1000003: "ICMP flood",
     1000004: "Port scan",
     1000005: "ARP spoof",
+    1000006: "Worm",
 }
 
 
