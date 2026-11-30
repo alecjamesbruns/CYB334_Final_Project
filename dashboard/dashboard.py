@@ -14,6 +14,7 @@ Usage:
 """
 
 import argparse
+import html
 import sqlite3
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -47,9 +48,15 @@ def render():
         f"<tr><td>{'✅' if counts.get(t,0) else '❌'}</td><td>{t}</td>"
         f"<td>{counts.get(t,0)}</td></tr>" for t in EXPECTED)
 
+    def cell(value):
+        return html.escape(str(value)) if value not in (None, "") else "—"
+
+    def dest(dst, dport):
+        return cell(dst) + (f":{dport}" if dport not in (None, "") else "")
+
     feed = "".join(
-        f"<tr><td>{ts}</td><td>{tech}</td><td>{src}</td>"
-        f"<td>{dst}:{dport or ''}</td><td>{proto or ''}</td></tr>"
+        f"<tr><td>{cell(ts)}</td><td>{cell(tech)}</td><td>{cell(src)}</td>"
+        f"<td>{dest(dst, dport)}</td><td>{cell(proto)}</td></tr>"
         for (ts, tech, src, dst, dport, proto) in recent)
 
     return f"""<!doctype html><html><head><meta charset="utf-8">
