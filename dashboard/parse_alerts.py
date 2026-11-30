@@ -20,13 +20,17 @@ from pathlib import Path
 
 DB = Path(__file__).resolve().parent / "alerts.db"
 
-# SID -> friendly technique name, matching ../snort/local.rules
-SID_LABELS = {
-    1000001: "SYN flood",
-    1000002: "UDP flood",
-    1000003: "ICMP flood",
-    1000004: "Port scan",
-    1000005: "ARP spoof",
+# (GID, SID) -> friendly technique name. GID 1 is ../snort/local.rules; GID 112
+# is Snort's built-in arp_spoof inspector (enabled in ../snort/snort.lua).
+# Keyed on both numbers because built-in rules reuse small SIDs (112:4 vs 1:4).
+RULE_LABELS = {
+    (1, 1000001): "SYN flood",
+    (1, 1000002): "UDP flood",
+    (1, 1000003): "ICMP flood",
+    (1, 1000004): "Port scan",
+    (112, 2): "ARP spoof",   # ethernet/ARP mismatch (source)
+    (112, 3): "ARP spoof",   # ethernet/ARP mismatch (destination)
+    (112, 4): "ARP spoof",   # attempted ARP cache overwrite
 }
 
 
@@ -35,6 +39,7 @@ def init_db(conn):
         CREATE TABLE IF NOT EXISTS alerts (
             id        INTEGER PRIMARY KEY AUTOINCREMENT,
             ts        TEXT,
+            gid       INTEGER,
             sid       INTEGER,
             technique TEXT,
             src       TEXT,
@@ -48,6 +53,10 @@ def init_db(conn):
             path   TEXT PRIMARY KEY,
             offset INTEGER
         )""")
+    # alerts.db files from before the gid column existed: add it in place.
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(alerts)")}
+    if "gid" not in cols:
+        conn.execute("ALTER TABLE alerts ADD COLUMN gid INTEGER")
     conn.commit()
 
 
@@ -71,7 +80,16 @@ def ingest_once(conn, path):
     added = 0
     with p.open("r") as f:
         f.seek(start)
-        for line in f:
+        while True:
+            pos = f.tell()
+            line = f.readline()
+            if not line:
+                break
+            if not line.endswith("\n"):
+                # Snort is mid-write: leave this line for the next pass instead
+                # of skipping it (which would silently drop an alert).
+                f.seek(pos)
+                break
             line = line.strip()
             if not line:
                 continue
@@ -79,13 +97,17 @@ def ingest_once(conn, path):
                 obj = json.loads(line)
             except json.JSONDecodeError:
                 continue
+            gid = int(obj.get("gid", 1) or 1)   # logs without a gid field: local rules
             sid = int(obj.get("sid", 0) or 0)
             conn.execute(
-                "INSERT INTO alerts(ts, sid, technique, src, dst, dport, proto, msg) "
-                "VALUES(?,?,?,?,?,?,?,?)",
-                (obj.get("timestamp"), sid, SID_LABELS.get(sid, obj.get("msg", "unknown")),
-                 obj.get("src_addr"), obj.get("dst_addr"), obj.get("dst_port"),
-                 obj.get("proto"), obj.get("msg")))
+                "INSERT INTO alerts(ts, gid, sid, technique, src, dst, dport, proto, msg) "
+                "VALUES(?,?,?,?,?,?,?,?,?)",
+                (obj.get("timestamp"), gid, sid,
+                 RULE_LABELS.get((gid, sid), obj.get("msg", "unknown")),
+                 # ARP alerts have no IP addresses; fall back to the MACs.
+                 obj.get("src_addr") or obj.get("eth_src"),
+                 obj.get("dst_addr") or obj.get("eth_dst"),
+                 obj.get("dst_port"), obj.get("proto"), obj.get("msg")))
             added += 1
         set_offset(conn, str(p), f.tell())
     conn.commit()
