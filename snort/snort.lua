@@ -22,20 +22,22 @@ stream_udp = { }
 -- Fill in the attacker/gateway MACs from `h_gw ifconfig` inside Mininet.
 arp_spoof = {
     hosts = {
-        { ip = '10.0.0.1',   mac = 'AA:BB:CC:00:00:01' },  -- gateway (edit me)
-        { ip = '10.0.0.200', mac = 'AA:BB:CC:00:00:02' },  -- dmz server (edit me)
+        { ip = '10.0.0.1',   mac = '00:00:00:00:00:01' },  -- h_gw LAN leg (matches topology/small_net.py MACS)
+        { ip = '10.0.0.200', mac = '00:00:00:00:00:c8' },  -- h_dmz web server
     }
 }
 
 -- Load our custom rules
 ips = {
+    -- Turn on the inspectors' built-in rules so arp_spoof (gid 112) actually
+    -- alerts on a forged ARP reply, not just our custom text rules.
+    enable_builtin_rules = true,
     include = 'local.rules',
-    -- 'variables' etc. would go here on a larger rule set
 }
 
 -- Alert outputs. alert_fast is human-readable; alert_json feeds the dashboard.
 alert_fast = { file = true }
 alert_json = {
     file = true,
-    fields = 'timestamp pkt_num proto src_addr src_port dst_addr dst_port msg sid'
+    fields = 'timestamp pkt_num proto src_addr src_port dst_addr dst_port msg gid sid'
 }

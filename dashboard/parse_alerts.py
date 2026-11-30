@@ -87,10 +87,14 @@ def ingest_once(conn, path):
             except json.JSONDecodeError:
                 continue
             sid = int(obj.get("sid", 0) or 0)
+            gid = int(obj.get("gid", 0) or 0)
+            # arp_spoof is a Snort inspector (gid 112), not one of our text
+            # rules, so map any of its built-in alerts to the ARP spoof label.
+            technique = "ARP spoof" if gid == 112 else SID_LABELS.get(sid, obj.get("msg", "unknown"))
             conn.execute(
                 "INSERT INTO alerts(ts, sid, technique, src, dst, dport, proto, msg) "
                 "VALUES(?,?,?,?,?,?,?,?)",
-                (obj.get("timestamp"), sid, SID_LABELS.get(sid, obj.get("msg", "unknown")),
+                (obj.get("timestamp"), sid, technique,
                  obj.get("src_addr"), obj.get("dst_addr"), obj.get("dst_port"),
                  obj.get("proto"), obj.get("msg")))
             added += 1

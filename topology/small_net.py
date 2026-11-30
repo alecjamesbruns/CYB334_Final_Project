@@ -78,6 +78,18 @@ NET = {
 }
 
 # Switch port for each host; port N becomes interface sN-ethN (stable names).
+# Fixed MACs so Snort's arp_spoof inspector has a stable gateway binding to
+# trust. h_gw's LAN leg (eth0) = 00:00:00:00:00:01; the attacker's forged ARP
+# claiming to be the gateway carries a different MAC, which is what trips it.
+MACS = {
+    "h_client1":  "00:00:00:00:00:0b",
+    "h_client2":  "00:00:00:00:00:0c",
+    "h_attacker": "00:00:00:00:00:42",
+    "h_gw":       "00:00:00:00:00:01",   # LAN leg (eth0) — the gateway MAC Snort trusts
+    "h_dmz":      "00:00:00:00:00:c8",
+    "h_dns":      "00:00:00:00:00:99",
+}
+
 S1_PORTS = {"h_client1": 1, "h_client2": 2, "h_attacker": 3, "h_gw": 4}
 S2_PORTS = {"h_gw": 1, "h_dmz": 2, "h_dns": 3}
 
@@ -194,7 +206,7 @@ def build_net():
             route = "via " + DMZ_GW
         else:
             route = "via " + LAN_GW
-        hosts[name] = net.addHost(name, ip=ip, defaultRoute=route)
+        hosts[name] = net.addHost(name, ip=ip, defaultRoute=route, mac=MACS[name])
 
     info("*** Wiring the LAN (s1) and DMZ (s2)\n")
     # Explicit ports keep interface names stable: h_gw-eth0 is the LAN leg,
