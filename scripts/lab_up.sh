@@ -35,7 +35,7 @@ mkdir -p "$PROJ/snort/logs"
 rm -f "$PROJ/dashboard/alerts.db"   # fresh scoreboard each run
 
 T1="cd \"$PROJ\"; sudo python3 scripts/_lab_net.py $ATTACK; exec bash"
-T2="sleep 6; cd \"$PROJ/snort\"; sudo bash -c 'mkdir -p logs; rm -f logs/alert_json.txt; ( sleep 4; chmod -R a+rX logs ) & exec snort -c snort.lua -i $IFACE -A alert_json -l ./logs'; exec bash"
+T2="sleep 6; cd \"$PROJ/snort\"; sudo bash -c 'mkdir -p logs; rm -f logs/alert_json.txt; touch logs/alert_json.txt; chmod -R a+rX logs; ( for i in \$(seq 40); do sleep 3; chmod -R a+rX logs; done ) & exec snort -c snort.lua -i $IFACE -A alert_json -l ./logs'; exec bash"
 T3="sleep 12; cd \"$PROJ\"; python3 dashboard/parse_alerts.py --alerts snort/logs/alert_json.txt --follow & sleep 1; python3 dashboard/dashboard.py; exec bash"
 
 # Separate windows — reliable across gnome-terminal versions (multi --tab in one

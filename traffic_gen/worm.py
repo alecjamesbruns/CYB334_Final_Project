@@ -60,30 +60,48 @@ def _check(ip: str):
         raise SystemExit(f"refusing: {ip} is outside the lab network {LAB_NET}")
 
 
+def _send_l2(pkts):
+    """Send IP packets as broadcast Ethernet frames out the lab interface.
+
+    Plain scapy send() ARPs for every destination first, and an address with no
+    host behind it (most of the sweep) costs a ~2s ARP timeout per packet. That
+    stretched each wave over ~30s, too slow to cross the rule's
+    10-packets-in-10-seconds threshold. Broadcasting skips ARP entirely, so the
+    burst goes out in about a second."""
+    from scapy.all import Ether, conf, sendp
+    iface = conf.route.route(pkts[0].dst)[0]
+    frames = [Ether(dst="ff:ff:ff:ff:ff:ff") / p for p in pkts]
+    sendp(frames, iface=iface, verbose=0, inter=0.02)
+
+
 def scan(targets, port):
     """SYN-probe each target on the worm's service port (the 'find a victim'
     step). We don't wait on replies — in the lab the point is that the probe
     crosses the monitored switch; whoever answers is treated as infectable."""
-    from scapy.all import IP, TCP, RandShort, send
+    from scapy.all import IP, TCP, RandShort
     pkts = [IP(dst=t) / TCP(sport=RandShort(), dport=port, flags="S") for t in targets]
-    send(pkts, verbose=0)
+    _send_l2(pkts)
     print(f"[worm] scanned {len(targets)} hosts on port {port} for the service")
 
 
 def infect(targets, port, count):
     """Replay the infection MARKER to every target `count` times — the 'write
     the payload to each new host' step. One source, identical payload, many
-    distinct dsts: the worm signature."""
-    from scapy.all import IP, TCP, Raw, RandShort, send
+    distinct dsts: the worm signature.
+
+    Sent as single UDP datagrams (like SQL Slammer). Lone TCP data segments with
+    no handshake get queued by Snort 3's stream reassembly and never reach the
+    content check, so a TCP version of this marker goes undetected."""
+    from scapy.all import IP, UDP, Raw, RandShort
     pkts = []
     for t in targets:
         for _ in range(count):
             pkts.append(
                 IP(dst=t)
-                / TCP(sport=RandShort(), dport=port, flags="PA")
+                / UDP(sport=RandShort(), dport=port)
                 / Raw(MARKER)
             )
-    send(pkts, verbose=0, inter=0.02)
+    _send_l2(pkts)
     print(f"[worm] wrote infection marker to {len(targets)} hosts "
           f"x{count} ({len(pkts)} packets)")
     return len(pkts)

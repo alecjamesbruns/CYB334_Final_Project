@@ -49,7 +49,9 @@ alert tcp any any -> 10.0.0.0/24 any ( msg:"LAB TCP SYN port scan detected";
 # host (content match) plus a by-source volume threshold. The content match is
 # what separates this from the plain port scan (sid 1000004), which carries no
 # payload. Marker = "LABWORM::INFECT" (see ../traffic_gen/worm.py).
-alert tcp 10.0.0.0/24 any -> 10.0.0.0/24 any ( msg:"LAB worm propagation marker (one source, many hosts)";
+# The marker is carried in single UDP datagrams: Snort 3 holds lone TCP data
+# segments (no handshake) for stream reassembly, so a TCP marker never matched.
+alert udp 10.0.0.0/24 any -> 10.0.0.0/24 any ( msg:"LAB worm propagation marker (one source, many hosts)";
     content:"LABWORM::INFECT";
     detection_filter:track by_src, count 10, seconds 10;
     sid:1000006; rev:1; )

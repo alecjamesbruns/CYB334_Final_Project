@@ -70,7 +70,13 @@ def ingest_once(conn, path):
         return 0
     start = get_offset(conn, str(p))
     added = 0
-    with p.open("r") as f:
+    try:
+        f = p.open("r")
+    except PermissionError:
+        # Snort runs as root and may create the file unreadable; lab_up.sh
+        # chmods it shortly after. Skip this pass instead of crashing.
+        return 0
+    with f:
         f.seek(start)
         for line in f:
             line = line.strip()
