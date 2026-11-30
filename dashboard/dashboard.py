@@ -22,7 +22,7 @@ DB = Path(__file__).resolve().parent / "alerts.db"
 
 # The techniques run_scenario.py fires. The scoreboard compares this expected
 # set against what Snort actually logged -> detection rate for the demo.
-EXPECTED = ["Port scan", "SYN flood", "UDP flood", "ICMP flood", "ARP spoof"]
+EXPECTED = ["Port scan", "SYN flood", "UDP flood", "ICMP flood", "ARP spoof", "Worm"]
 
 
 def fetch_summary():

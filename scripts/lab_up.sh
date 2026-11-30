@@ -7,7 +7,7 @@
 # repo in your home (not the read-only /mnt share).
 #
 #   ./scripts/lab_up.sh            # bring the lab up; fire attacks yourself from the Mininet window
-#   ./scripts/lab_up.sh --attack   # also auto-run the attack scenario ~15s after startup
+#   ./scripts/lab_up.sh --attack   # also auto-run the attack scenario after startup
 #
 # You'll be asked for your sudo password in the Mininet and Snort windows
 # (Mininet and Snort need root; the dashboard does not).
@@ -35,7 +35,11 @@ mkdir -p "$PROJ/snort/logs"
 rm -f "$PROJ/dashboard/alerts.db"   # fresh scoreboard each run
 
 T1="cd \"$PROJ\"; sudo python3 scripts/_lab_net.py $ATTACK; exec bash"
-T2="sleep 6; sudo -v; echo 'Waiting for $IFACE (enter your sudo password in the Mininet window too)...'; until ip link show $IFACE >/dev/null 2>&1; do sleep 1; done; cd \"$PROJ/snort\"; sudo bash -c 'mkdir -p logs; rm -f logs/alert_json.txt; ( sleep 4; chmod -R a+rX logs ) & exec snort -c snort.lua -i $IFACE -A alert_json -l ./logs'; exec bash"
+# Snort listens on the mirror port s1-mon, which only exists once the topology
+# has created it — so wait for it before starting Snort. The log is pre-created
+# world-readable and re-chmodded on a loop because Snort runs as root while the
+# dashboard parser runs as your user.
+T2="sleep 6; sudo -v; echo 'Waiting for $IFACE (enter your sudo password in the Mininet window too)...'; until ip link show $IFACE >/dev/null 2>&1; do sleep 1; done; cd \"$PROJ/snort\"; sudo bash -c 'mkdir -p logs; rm -f logs/alert_json.txt; touch logs/alert_json.txt; chmod -R a+rX logs; ( for i in \$(seq 40); do sleep 3; chmod -R a+rX logs; done ) & exec snort -c snort.lua -i $IFACE -A alert_json -l ./logs'; exec bash"
 T3="sleep 12; cd \"$PROJ\"; python3 dashboard/parse_alerts.py --alerts snort/logs/alert_json.txt --follow & sleep 1; python3 dashboard/dashboard.py; exec bash"
 
 # Separate windows — reliable across gnome-terminal versions (multi --tab in one
@@ -50,7 +54,7 @@ gnome-terminal --title="3-Dashboard" -- bash -c "$T3" || true
 
 echo "Three windows opening (Mininet / Snort / Dashboard). Dashboard: $URL"
 if [ -n "$ATTACK" ]; then
-  echo "Attack scenario auto-fires ~15s in — watch the dashboard climb to 80%."
+  echo "Attack scenario auto-fires once Snort is up — watch the dashboard fill in."
 else
   echo "To fire attacks: in the Mininet window run:"
   echo "  h_attacker python3 $PROJ/traffic_gen/run_scenario.py --target 10.0.0.200 --victim 10.0.0.11 --gateway 10.0.0.1"
