@@ -55,7 +55,7 @@ snort -V        # should report 3.x
 
 ### 2.5 Snort installation (if needed)
 
-`apt install snort` gives Snort 2.x, so build Snort 3 from source.
+Ubuntu's apt doesn't have a usable `snort` package (on a fresh VM `apt install snort` isn't found), so build Snort 3 from source.
 
 **Install dependencies**
 ```bash
@@ -122,7 +122,9 @@ the Mininet window.
 ## Requirements
 
 The dashboard itself is standard-library only; Scapy is the one real dependency
-for the traffic generators. Install it with `sudo apt install -y python3-scapy`
-(see `requirements.txt` for the full list).
+for the traffic generators. Everything is installed with apt (or built from
+source, for Snort 3) as shown in One-time setup; there's no pip step. Scapy comes
+from `sudo apt install -y python3-scapy`, because the generators run as root and
+root's python3 can't see a pip/venv install.
 
 > **Running in the VM?** Setup gotchas (read-only share, log perms, absolute paths): see [docs/RUNNING_IN_VM.md](docs/RUNNING_IN_VM.md)
