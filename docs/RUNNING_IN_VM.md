@@ -25,12 +25,13 @@ At the `mininet>` prompt, `~` expands to root's home, not yours. Use a full path
         --target 10.0.0.200 --victim 10.0.0.11 --gateway 10.0.0.1
 
 ## Which interface Snort sniffs
-All attacks originate from `h_attacker`, whose switch link is `s1-eth3` (it's the
-3rd host wired in small_net.py). Point Snort there:
+`topology/small_net.py` mirrors every frame on switch `s1` to a dedicated SPAN
+port, `s1-mon`, and `scripts/lab_up.sh` points Snort there. That way Snort sees all
+lab traffic, not just one host's link:
 
-    sudo snort -c snort.lua -i s1-eth3 -A alert_json -l ./logs
+    sudo snort -c snort.lua -i s1-mon -A alert_json -l ./logs
 
-## Known follow-up
-The `arp_spoof` inspector in snort.lua uses placeholder MACs, so ARP-spoof
-detection won't fire until the real lab MACs are filled in (see Ian's branch).
-The other four techniques (SYN/UDP/ICMP flood, port scan) detect out of the box.
+## ARP spoof detection
+The `arp_spoof` inspector in snort.lua is bound to the lab hosts' fixed MACs
+(set in small_net.py), so ARP-spoof detection works out of the box, along with
+SYN/UDP/ICMP flood, port scan, and worm propagation (SID 1000006).

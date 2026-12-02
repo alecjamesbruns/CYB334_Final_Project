@@ -16,9 +16,10 @@ app attacks, MITM) come after, on the per-member branches.
 
 > ⚠️ **Lab-only.** All traffic stays inside `10.0.0.0/24` on an isolated VM
 > (Host-Only networking). The generators refuse any target outside that range.
-> No scanning or attacking of real, third-party, or campus systems
-> If needed, use network to connect to git, download repo, and turn network back to Host-Only
-> Otherwise, create a shared folder between the VM and your Local Machine (With Read+Write Permissions)
+> No scanning or attacking of real, third-party, or campus systems.
+> If needed, turn networking on just long enough to clone the repo from git, then
+> switch the VM back to Host-Only. Otherwise, create a shared folder between the VM
+> and your local machine (with Read+Write permissions).
 
 ## Repo layout
 
@@ -26,11 +27,13 @@ app attacks, MITM) come after, on the per-member branches.
 topology/     small_net.py       Mininet small-business topology
 traffic_gen/  legit_traffic.py   normal background traffic (Snort should stay quiet)
               attacks.py         one function per attack technique (lab-scoped)
+              worm.py            lab-scoped worm propagation simulation
               run_scenario.py    orchestrates a full demo run
 snort/        snort.lua          minimal Snort 3 config
-              local.rules        custom detection rules (SIDs 1000001-1000005)
+              local.rules        custom detection rules (SIDs 1000001-1000006)
 dashboard/    parse_alerts.py    Snort alert_json -> SQLite
               dashboard.py       live web dashboard (stdlib only)
+scripts/      lab_up.sh          one-command launcher (Mininet + Snort + Dashboard)
 docs/         ARCHITECTURE.md    architecture + diagram
               PIPELINE_WEDNESDAY.md   exactly what the midpoint demo shows
 branch_plans/ one file per member — the goal + README for each branch
@@ -43,19 +46,27 @@ branch_plans/ one file per member — the goal + README for each branch
 sudo apt-get update
 sudo apt-get install -y mininet python3-pip
 sudo apt install -y gnome-terminal
-pip3 install -r requirements.txt
+sudo apt install -y python3-scapy   # use apt, not pip: the generators run as root,
+                                    # and root's python3 can't see a pip/venv install
 
 # 2. Confirm Snort 3 (not 2.x)
 snort -V        # should report 3.x
+```
 
-## 2.5 Snort Installation If Needed
-### Install Dependencies
+### 2.5 Snort installation (if needed)
+
+`apt install snort` gives Snort 2.x, so build Snort 3 from source.
+
+**Install dependencies**
+```bash
 sudo apt update
 sudo apt install -y build-essential cmake git autoconf automake libtool pkg-config \
   flex bison libpcap-dev libdumbnet-dev libhwloc-dev libluajit-5.1-dev \
   libssl-dev libpcre2-dev zlib1g-dev liblzma-dev
+```
 
-### Build and Install LibDAQ
+**Build and install LibDAQ**
+```bash
 mkdir -p "$HOME/snort-build"
 cd "$HOME/snort-build"
 git clone https://github.com/snort3/libdaq.git
@@ -66,8 +77,10 @@ make -j2
 sudo make install
 sudo ldconfig
 git rev-parse HEAD
+```
 
-### Build and Install Snort 3
+**Build and install Snort 3**
+```bash
 cd "$HOME/snort-build"
 git clone https://github.com/snort3/snort3.git
 cd snort3
@@ -77,8 +90,10 @@ cmake --build build -j2
 sudo cmake --install build
 sudo ldconfig
 git rev-parse HEAD
+```
 
-### Verify Snort
+**Verify Snort**
+```bash
 /usr/local/bin/snort -V
 /usr/local/bin/snort --daq-list
 ```
@@ -90,22 +105,24 @@ bring the whole pipeline up with a single command:
 
 ```bash
 cd ~/cyb334/project
-./scripts/lab_up.sh --attack   # opens Mininet + Snort + Dashboard tabs, opens the browse and auto-fires the attack scenario ~15s in
+./scripts/lab_up.sh --attack   # opens Mininet + Snort + Dashboard windows, opens the browser, and auto-fires the attack scenario ~15s in
 
-./scripts/lab_up.sh            # opens same tools, does not autofire attack. Specify within xterm
+./scripts/lab_up.sh            # opens the same tools, but does not auto-fire the attack; run it yourself from the Mininet window
 ```
 
-It opens three terminal tabs (Mininet, Snort, Dashboard), starts every process in
+If you cloned the repo with git instead of copying it from the shared folder, run
+the same script from the clone: `cd CYB334_Final_Project && ./scripts/lab_up.sh --attack`.
+
+It opens three terminal windows (Mininet, Snort, Dashboard), starts every process in
 order, resets the scoreboard, and opens `http://127.0.0.1:8080`. You'll enter your
-sudo password in the Mininet and Snort tabs. Without `--attack`, fire the run
-yourself from the Mininet ta
+sudo password in the Mininet and Snort windows. Without `--attack`, fire the run
+yourself from the Mininet window when you're ready to demo. Tear down with `exit` in
+the Mininet window.
 
 ## Requirements
 
-See `requirements.txt`. The dashboard itself is standard-library only; Scapy is
-the one real dependency for the traffic generators.
+The dashboard itself is standard-library only; Scapy is the one real dependency
+for the traffic generators. Install it with `sudo apt install -y python3-scapy`
+(see `requirements.txt` for the full list).
 
 > **Running in the VM?** Setup gotchas (read-only share, log perms, absolute paths): see [docs/RUNNING_IN_VM.md](docs/RUNNING_IN_VM.md)
-
-b when you're ready to demo. Tear down with `exit` in
-the Mininet tab.
