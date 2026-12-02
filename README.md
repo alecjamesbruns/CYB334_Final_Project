@@ -16,8 +16,9 @@ app attacks, MITM) come after, on the per-member branches.
 
 > ⚠️ **Lab-only.** All traffic stays inside `10.0.0.0/24` on an isolated VM
 > (Host-Only networking). The generators refuse any target outside that range.
-> No scanning or attacking of real, third-party, or campus systems — per the
-> assignment and the law.
+> No scanning or attacking of real, third-party, or campus systems
+> If needed, use network to connect to git, download repo, and turn network back to Host-Only
+> Otherwise, create a shared folder between the VM and your Local Machine (With Read+Write Permissions)
 
 ## Repo layout
 
@@ -40,47 +41,64 @@ branch_plans/ one file per member — the goal + README for each branch
 ```bash
 # 1. System packages
 sudo apt-get update
-sudo apt-get install -y mininet snort python3-pip
+sudo apt-get install -y mininet python3-pip
+sudo apt install -y gnome-terminal
 pip3 install -r requirements.txt
 
 # 2. Confirm Snort 3 (not 2.x)
 snort -V        # should report 3.x
+
+## 2.5 Snort Installation If Needed
+### Install Dependencies
+sudo apt update
+sudo apt install -y build-essential cmake git autoconf automake libtool pkg-config \
+  flex bison libpcap-dev libdumbnet-dev libhwloc-dev libluajit-5.1-dev \
+  libssl-dev libpcre2-dev zlib1g-dev liblzma-dev
+
+### Build and Install LibDAQ
+mkdir -p "$HOME/snort-build"
+cd "$HOME/snort-build"
+git clone https://github.com/snort3/libdaq.git
+cd libdaq
+./bootstrap
+./configure --prefix=/usr/local
+make -j2
+sudo make install
+sudo ldconfig
+git rev-parse HEAD
+
+### Build and Install Snort 3
+cd "$HOME/snort-build"
+git clone https://github.com/snort3/snort3.git
+cd snort3
+rm -rf build
+./configure_cmake.sh --prefix=/usr/local
+cmake --build build -j2
+sudo cmake --install build
+sudo ldconfig
+git rev-parse HEAD
+
+### Verify Snort
+/usr/local/bin/snort -V
+/usr/local/bin/snort --daq-list
 ```
 
-## Running the Wednesday pipeline
+# One-Command Launch (Inside VM)
 
-Open three terminals inside the VM.
+After copying the repo to a writable dir in the VM (`cp -r /mnt/project ~/cyb334`),
+bring the whole pipeline up with a single command:
 
-**Terminal 1 — start the lab network:**
 ```bash
-cd topology
-sudo python3 small_net.py          # drops into the Mininet CLI
+cd ~/cyb334/project
+./scripts/lab_up.sh            # opens Mininet + Snort + Dashboard tabs, opens the browser
+./scripts/lab_up.sh --attack   # same, and auto-fires the attack scenario ~15s in
 ```
 
-**Terminal 2 — start Snort watching the lab switch:**
-```bash
-cd snort
-mkdir -p logs
-sudo snort -c snort.lua -i s1-eth1 -A alert_json -l ./logs
-#   -i : the interface Snort sniffs (an s1 port; check `ifconfig` / `ip link`)
-```
-
-**Terminal 3 — ingest alerts + start the dashboard:**
-```bash
-cd dashboard
-python3 parse_alerts.py --alerts ../snort/logs/alert_json.txt --follow &
-python3 dashboard.py        # open http://127.0.0.1:8080
-```
-
-**Back in Terminal 1 (Mininet CLI) — run the scenario from the attacker host:**
-```
-h_attacker python3 ~/CYB334_Final_Project/traffic_gen/run_scenario.py \
-    --target 10.0.0.200 --victim 10.0.0.11 --gateway 10.0.0.1
-```
-
-Watch the dashboard: each technique flips from ❌ to ✅ as Snort catches it, and
-the detection-rate number climbs. That scoreboard is the demoable
-before/after the rubric asks for.
+It opens three terminal tabs (Mininet, Snort, Dashboard), starts every process in
+order, resets the scoreboard, and opens `http://127.0.0.1:8080`. You'll enter your
+sudo password in the Mininet and Snort tabs. Without `--attack`, fire the run
+yourself from the Mininet tab when you're ready to demo. Tear down with `exit` in
+the Mininet tab.
 
 ## Requirements
 
@@ -96,8 +114,9 @@ bring the whole pipeline up with a single command:
 
 ```bash
 cd ~/cyb334/project
-./scripts/lab_up.sh            # opens Mininet + Snort + Dashboard tabs, opens the browser
-./scripts/lab_up.sh --attack   # same, and auto-fires the attack scenario ~15s in
+./scripts/lab_up.sh --attack   # opens Mininet + Snort + Dashboard tabs, opens the browse and auto-fires the attack scenario ~15s in
+
+./scripts/lab_up.sh            # opens same tools, does not autofire attack. Specify within xterm
 ```
 
 It opens three terminal tabs (Mininet, Snort, Dashboard), starts every process in
