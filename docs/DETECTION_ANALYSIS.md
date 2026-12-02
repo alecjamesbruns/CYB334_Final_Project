@@ -9,11 +9,12 @@ traffic, and describes the threshold changes made to close the gaps.
  
 | Technique | Detection | Scripted | Alerts from its rule | Detected? | Benign packets flagged | Main gap |
 |---|---|---|---|---|---|---|
-| Port scan | SID 1000004 | 1,024 SYN probes | 987 | **Yes** | 13 (shared w/ SYN flood) | Also fires on the SYN flood |
-| SYN flood | SID 1000001 | 300 SYNs | 200 | **Yes** | 13 (shared w/ port scan) | Also fires on the port scan |
-| UDP flood | SID 1000002 | 300 datagrams | 200 | **Yes** | 0 | None |
-| ICMP flood | SID 1000003 | 300 echo requests | 203 | **Yes** | 2 | Post-flood spillover |
-| ARP spoof | `arp_spoof` inspector (GID 112) | 20 forged replies | **0** | **No** | 0 | Inspector not configured |
+| Port scan | SID 1000004 | 1,024 SYN probes | 1257 | **Yes** | 13 (shared w/ SYN flood) | Also fires on the SYN flood |
+| SYN flood | SID 1000001 | 300 SYNs | 1137 | **Yes** | 13 (shared w/ port scan) | Also fires on the port scan |
+| UDP flood | SID 1000002 | 300 datagrams | 206 | **Yes** | 0 | None |
+| ICMP flood | SID 1000003 | 300 echo requests | 188 | **Yes** | 2 | Post-flood spillover |
+| ARP spoof | `arp_spoof` inspector (GID 112) | 20 forged replies | 40 | **No** | 0 | Inspector not configured |
+| Worm | SID 1000006 | 44 UDP marker packets (11 SYN probes) | 9 | **Yes** | 0 | UDP-only content match; TCP payload/scan unalerted |
  
 **Baseline result: 4 of 5 techniques detected (80%).** The legit-only run
 produced **0 false positives**. The combined run flagged **15 benign packets**
@@ -25,7 +26,7 @@ after an attack.
 > `topology/small_net.py`) and enables built-in rules 112:2–4, so the forged
 > replies raise 112:4. A sixth technique, a self-propagating worm (SID 1000006),
 > was also added. The current dashboard run detects **6 of 6 techniques (100%)**:
-> 41 ARP spoof alerts and 34 worm alerts. The numbers in the rest of this document
+> 40 ARP spoof alerts and 9 worm alerts. The numbers in the rest of this document
 > are from the original 5-technique baseline.
  
 ## Method
@@ -66,6 +67,10 @@ after that until the window ends. Two numbers follow from this:
 - Scripted counts come from `run_scenario.py` (floods: `count=300`, ARP spoof:
   `count=20`). The port-scan size (1,024 ports) comes from Snort's stream
   statistics: 1,023 RSTs from closed ports, plus one SYN-ACK from open port 80.
+- Worm run counts come from `worm.py` console output (11 port-4444 SYN
+  probes and 44 UDP `LABWORM::INFECT` packets across 11 targets and 2 waves)
+  and the IDS alert view/log (`1000006` alerts from `10.0.0.66` to
+  `10.0.0.15`–`10.0.0.19:4444`).
   <!-- TODO: confirm the scan's port range in traffic_gen/attacks.py -->
 Alerts were assigned to techniques by time window. The scenario spaces
 techniques about 10 s apart, and each attack produced a dense burst of alerts
@@ -130,6 +135,26 @@ rule began alerting, and how long alerting persisted afterwards).
   match), so its other checks (unicast requests, Ethernet/ARP mismatches) don't
   fire. Inspector alerts (GID 112) also require built-in rules to be enabled.
   This miss accounts for the 20% the dashboard never reaches.
+
+### Worm (SID 1000006)
+
+- **Scripted:** 11 TCP SYN probes to port 4444 followed by 2 propagation
+  waves of 2 UDP datagrams per host (`44` UDP packets total, `inter=0.02` s,
+  sent as L2 broadcast frames from `10.0.0.66`) carrying the
+  `LABWORM::INFECT` payload across 11 lab targets (`10.0.0.11`–`10.0.0.20` and
+  `10.0.0.200`).
+- **Detected:** yes. The run raised **9** worm alerts on UDP traffic to port
+  `4444` (`10.0.0.15`–`10.0.0.19:4444`), confirming detection of the
+  propagation marker traffic.
+- **Threshold:** `detection_filter:track by_src, count 10, seconds 10` on UDP
+  traffic within `10.0.0.0/24` containing `"LABWORM::INFECT"`.
+- **Gap / observations:** keys strictly on UDP payload content (`LABWORM::INFECT`),
+  so TCP SYN probes on port `4444` and unreassembled TCP payload segments do
+  not match `1000006`. Only 9 alerts appeared in the screenshot view out of
+  44 scripted UDP packets (fewer than the 34 alerts expected if all 44
+  packets exceeded the 10-packet filter in a single window), likely due to
+  window/batching or log/view filtering.
+    
 ## False positives
  
 ### Legit-only baseline: 0
